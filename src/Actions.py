@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-class BaseActions(abc):
+class BaseActions(ABC):
     @abstractmethod
     def __init__(self, in_id, name):
         self._id = in_id

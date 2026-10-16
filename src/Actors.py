@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from Messager import Subscriber
 
-class BaseActors(abc):
+class BaseActors(ABC):
     @abstractmethod
     def __init__(self, in_id, name, health, damage):
         self._id = in_id

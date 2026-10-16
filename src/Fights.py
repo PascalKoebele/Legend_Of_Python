@@ -14,3 +14,14 @@ class Fight():
 
     def _Draw_action(self):
         pass
+
+class Round():
+    def __init__(self, number, player_action, enemy_action, outcome):
+        self._number = number
+        self._player_action = player_action
+        self._enemy_action =  enemy_action
+        self._outcome = outcome
+    def _Promp_player_action(self):
+        pass
+    def _Calc_enemy_action(self):
+        pass
