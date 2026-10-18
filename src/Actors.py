@@ -1,9 +1,8 @@
 from abc import ABC, abstractmethod
-from Messager import Subscriber
 
 class BaseActors(ABC):
     @abstractmethod
-    def __init__(self, in_id, name, health, damage):
+    def __init__(self, in_id, name, health, damage, topic):
         self._id = in_id
         self._name = name
         self._max_health = health
@@ -43,7 +42,7 @@ class Player(BaseActors):
     '''
     def __init__(self, name="Player"):
         self._current_node = None
-        self._inventory = list(None)
+        #self._inventory = list(None)
         self._mq_details = None
         super().__init__(name, health=100, damage=5, mana=40)
 
