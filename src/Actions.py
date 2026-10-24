@@ -10,31 +10,49 @@ class BaseActions(ABC):
     def Use_action(self):
         pass
 
+    def Get_name(self):
+        return self._name
 
-class Attack(abc):
-    def __init__(self):
+class Attack(BaseActions):
+    def __init__(self, damage):
+        self._damage = damage
         super().__init__(in_id=1, name="attack",)
 
-    def Use_action(self):
-        pass
+    def Use_action(self, target):
+        target.Take_damage(self._damage)
 
-class Block(abc):
-    def __init__(self):
+    def Raise_stat(self, amount):
+        self._damage += amount
+
+class Block(BaseActions):
+    def __init__(self, block):
+        self._blocking = False
+        self._block = block
         super().__init__(in_id=2, name="block",)
 
     def Use_action(self):
-        pass
+        self._blocking = not self._blocking
 
-class Item(abc):
+    def Raise_stat(self, amount):
+        self._block += amount
+
+    def Get_blocking(self):
+        return self._blocking
+
+    def Get_block(self):
+        return self._block        
+
+class Item(BaseActions):
     def __init__(self):
         super().__init__(in_id=3, name="item",)
 
-    def Use_action(self):
-        pass
+    def Use_action(self, target):
+        target.Open_inventory()
 
-class Heal(abc):
-    def __init__(self):
+class Heal(BaseActions):
+    def __init__(self, amount):
+        self._heal = amount
         super().__init__(in_id=4, name="heal",)
 
-    def Use_action(self):
-        pass
+    def Use_action(self, target):
+        target.Take_heal(self._heal)
