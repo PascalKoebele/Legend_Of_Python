@@ -1,8 +1,8 @@
-from abc import ABC, abstractmethod
 from pubsub import pub
 import tkinter as tk
 import random as ran
 from functools import partial
+
 
 class Manager():
     def __init__(self): 
@@ -17,12 +17,14 @@ class Manager():
 class Map():
     def __init__(self):
         self._event_list = ["Fight", "Find", "Heal"]
+        #these two combined determine the size of the map
         self._MAX_COLLUMNS = 9
         self._MAX_ROWS = 10
+
         self._map = self.Gen_map()
         self._player_pos = [[0],[0]]
         self._health_text = None
-        self.root = tk.Tk()
+        self.root = tk.Tk() #Main tkinter object
         self._Topic_subscribe()
 
     def _Topic_subscribe(self):
@@ -32,22 +34,23 @@ class Map():
         pub.subscribe(self._Draw_gamer_over, "Map_gamer_over")
 
     def Draw_window(self):
-            def xor(a,b):
+            def xor(a,b): #Simple Exclusive OR funtion
                 return (not a and b) or (a and not b)
             RESULOTION_X = 1000
             RESULOTION_Y = int(RESULOTION_X/2)
             
-
+            #Configuring the map window
             self.root.geometry(f"{RESULOTION_X}x{RESULOTION_Y}")
             self.root.title("Map")
+
+            #A Canvas in the background is needed to draw the connections later
             canvas = tk.Canvas(self.root, width=RESULOTION_X, height=RESULOTION_Y)            
 
             current_row = 0
             current_collumn = 1
-                
-            button_list = []
-            
-            
+        
+            button_list = []            
+            # this loop sets up the map by making buttons and assigning them on a grid
             for i in self._map:
                 action_with_arg = partial(self._On_event_clicked, i)
                 tk.Grid.rowconfigure(self.root, current_row,weight=2)
@@ -59,18 +62,21 @@ class Map():
                     button_collumn = current_collumn
                     current_collumn += 1
                     state="disabled"
-                else:
+                else: # the start and bos node need a seperate evaluation
                     button_collumn = int(self._MAX_COLLUMNS/2)
                     state = "normal"
                     if current_row == self._MAX_ROWS:
                         state = "disabled"                    
                     current_row += 1
                     current_collumn = 0
+
                 button_node = tk.Button(self.root, text=i.Get_event(), state=state, command= action_with_arg)
                 button_node.grid(row=current_row, column=button_collumn)
                 i.Set_tk_id(button_node)
                 button_list.append(button_node)
-                
+
+            
+            #after the mpa got filled the menu and rescoure bar gets filled    
             self._health_text = tk.StringVar()
             recsource_health = tk.Label(self.root, textvariable=self._health_text)
             button_menu = tk.Button(self.root, text="Menu", command=self._On_menu_clicked)
@@ -81,16 +87,35 @@ class Map():
             recsource_health.grid(row= current_row +1, column=self._MAX_COLLUMNS,sticky="NSEW")
             canvas.grid(row=0, column=0,rowspan =current_row, columnspan=self._MAX_COLLUMNS, sticky="NSEW")
 
+            #lastly the connections between the map nodes needs to be generated
             con = Connection()
             con.Generate_connections(canvas, self._MAX_COLLUMNS, self._MAX_ROWS)
 
             self.root.mainloop()
 
-    def _Update_rescourses(self, health):
-        self._health_text.set(health)
+    def _On_event_clicked(self, node):
+        self._Draw_event_pop_up(node)
+        self._Hide_window()
+        #Sends the event info to the event system
+        pub.sendMessage("Events", event = node.Get_event())
+        self._Update_node(node)
+
+    def _On_menu_clicked(self):
+        self._Draw_menu()
+
+    def _On_item_clicked(self):
+        #Informs the Inventory to open
+        pub.sendMessage('Inventory_call', prev = "Map")
+        self._Hide_window()
+
+    def _Open_window(self):
+        self.root.deiconify()
+
+    def _Hide_window(self):
+        self.root.withdraw()
 
     def Gen_map(self):
-        
+        #Generates the nodes of the game and saves them in a list.
         scale_factor = 50
         
         coord_list = [[1.5 * scale_factor,0]]
@@ -106,25 +131,29 @@ class Map():
         node_list.append(Node( coord_list[len(coord_list)-1], "Boss", False))
         return node_list
 
-    def _On_event_clicked(self, node):
-        self._Draw_event_pop_up(node)
-        self._Hide_window()
-        pub.sendMessage("Events", event = node.Get_event())
+    def _Update_node(self, node):
+        def xor(a,b):
+            return (not a and b) or (a and not b)
         node.Been_Explored()
-        self._Update_node(node)
+        node.tk_id.configure(state= tk.DISABLED, bg = "green")
+        node_index = self._map.index(node)
+        is_in_last_row = ((self._MAX_ROWS-3)*self._MAX_COLLUMNS +1) <= node_index
+        # This unlocks the Nodes as the player travels along the map
+        # the first encounter row must be unlocked the start Start, then the nodes directly below each clicked will be activtaed;
+        # completing any node in the final encounter row unlocks the boss.
+        if xor(node_index > 0,  is_in_last_row):
+            new_node = self._map[(node_index + self._MAX_COLLUMNS)]
+            new_node.tk_id.configure(state= tk.NORMAL)
+        elif is_in_last_row: 
+            new_node = self._map[-1]
+            new_node.tk_id.configure(state= tk.NORMAL)
+        else:
+            for i in range(1,self._MAX_COLLUMNS+1):
+                new_node = self._map[i]
+                new_node.tk_id.configure(state= tk.NORMAL)
 
-    def _On_menu_clicked(self):
-        self._Draw_menu()
-
-    def _On_item_clicked(self):
-        pub.sendMessage('Inventory_call', prev = "Map")
-        self._Hide_window()
-
-    def _Open_window(self):
-        self.root.deiconify()
-
-    def _Hide_window(self):
-        self.root.withdraw()
+    def _Update_rescourses(self, health):
+        self._health_text.set(health)
 
     def _Draw_menu(self):
         menu_window = tk.Toplevel()
@@ -142,24 +171,9 @@ class Map():
         
         event_text.pack()
 
+        #destroys popup after one second. in versions without this the popup became annoying. 
+        #this line is identical for all popup windows and will not be explained again
         event_window.after(1000, event_window.destroy)
-
-    def _Update_node(self, node):
-        def xor(a,b):
-            return (not a and b) or (a and not b)
-        node.tk_id.configure(state= tk.DISABLED, bg = "green")
-        node_index = self._map.index(node)
-        is_in_last_row = ((self._MAX_ROWS-3)*self._MAX_COLLUMNS +1) <= node_index
-        if xor(node_index > 0,  is_in_last_row):
-            new_node = self._map[(node_index + self._MAX_COLLUMNS)]
-            new_node.tk_id.configure(state= tk.NORMAL)
-        elif is_in_last_row: 
-            new_node = self._map[-1]
-            new_node.tk_id.configure(state= tk.NORMAL)
-        else:
-            for i in range(1,self._MAX_COLLUMNS+1):
-                new_node = self._map[i]
-                new_node.tk_id.configure(state= tk.NORMAL)
 
     def _Draw_gamer_over(self, win):
         gamer_over_window = tk.Toplevel()
@@ -220,13 +234,15 @@ class Connection():
         for i in range(0,3):
             coord_list.pop()
 
+        #This Draws the route from Start to the first row, 
+        #between encounter rows,
+        #and from the last row to the boss.
         for i in range(1,MAX_COLLUMN+1):
                 canvas.create_line(coord_list[0][0], coord_list[0][1], coord_list[i][0], coord_list[i][1])
                 
         for i in range(1,len(coord_list) - MAX_ROW):
             canvas.create_line(coord_list[i][0], coord_list[i][1], coord_list[i+MAX_COLLUMN][0], coord_list[i+MAX_COLLUMN][1])
 
-        
         for i in coord_list[len(coord_list)-(MAX_ROW):]:
             canvas.create_line(i[0], i[1], coord_list[-1][0], coord_list[-1][1])
            
@@ -238,10 +254,11 @@ class Fight():
         self.drawn = False
         self._health_text = None
         self._slots = []
-        self._images = []
+        self._images = [] #saves the images used during fight, will be 4 elements long. [0] = holds the current player action, [1] = holds the player idle, [2] = holds the currents enemy action, [3] = holds the current enemy idle
         self._canvas = []
         self._actions = [None] * (self._MAX_ACTION_ROWS * self._MAX_ACTION_COLLUMNS)
         self._Topic_subscribe()
+        #Asks the player instance to send the actions available to the player.
         pub.sendMessage("Player_action_update")
 
     def _Topic_subscribe(self):
@@ -255,6 +272,7 @@ class Fight():
         if self.drawn == False:
             self.Draw_window(enemy)
         else:
+            # Reuse the fight window and set the idle image to the enemy for this encounter.
             self._Open_window()
             mob_image = tk.PhotoImage(file=f"Pictures/{enemy}_idle.png")
             self._images[3] = mob_image
@@ -273,7 +291,8 @@ class Fight():
         Fight_window.geometry(f"{RESULOTION_X}x{RESULOTION_Y}")
         Fight_window.title("Fight")
         tk.Grid.rowconfigure(Fight_window, 0,weight=10)
-        
+
+        #Here the "animation" frame for the fight get generated
         player_image = tk.PhotoImage(file="Pictures/Player_idle.png")
         mob_image = tk.PhotoImage(file=f"Pictures/{enemy}_idle.png")
         canvas_player = tk.Label(Fight_window, image=player_image)
@@ -282,11 +301,13 @@ class Fight():
         self._canvas.append(canvas_mob)
         canvas_player.grid(row=0, column=0, sticky="NSEW")
         canvas_mob.grid(row=0, column=MAX_COLLUMNS, sticky="NSEW")
+        #the images must be stored seperately in the class itself or they will be garbage collected due to lack of reference
         self._images.append(player_image)
         self._images.append(player_image)
         self._images.append(mob_image)        
         self._images.append(mob_image)
-        
+
+        #This creates the Action slots
         current_row = 0
         current_collumn = 0
         for i in range(0, len(self._actions)):
@@ -305,7 +326,8 @@ class Fight():
         self._health_text = tk.StringVar()
         recsource_health = tk.Label(self.root, textvariable=self._health_text)
         button_menu = tk.Button(Fight_window, text="Menu", command=self._On_menu_clicked)
-        
+
+        #Menu and resource bar
         tk.Grid.rowconfigure(Fight_window, 1,weight=1)
         button_menu.grid(row= current_row + 1, column=0,sticky="NSEW")
         recsource_health.grid(row= current_row +1, column= 3,sticky="NSEW")
@@ -315,17 +337,21 @@ class Fight():
         self._health_text.set(health)
 
     def _On_menu_clicked(self):
+        #Call to upen the menu
         pub.sendMessage("Menu")
 
     def _On_action_clicked(self, button_index):
         player_action = self._actions[button_index]
+        #send the info of what action was chosen to the fight system
         pub.sendMessage("Fight_player_action", action= player_action)
 
     def _Action_update(self, action_list):
         self._actions = action_list
 
     def _Fight_Outcome(self, win, boss):
+        #Regular victories return to the map; defeating a boss ends the game.
         if win and boss:
+            #Sends message to the map that the game has been won
             pub.sendMessage("Map_gamer_over", win = True)
         elif win:
             self._Draw_victory()
@@ -334,6 +360,7 @@ class Fight():
 
     def _Draw_victory(self):
         self._Draw_outcome_window("won")
+        #calls map to be reopened
         pub.sendMessage("Map_call")
 
     def _Draw_outcome_window(self, text):
@@ -351,6 +378,7 @@ class Fight():
 
     def _Draw_game_over(self):
         self._Draw_outcome_window("lost")
+        #Sends message to the map that the game has been lost
         pub.sendMessage("Map_gamer_over", win = False)
 
     def Animate_fight(self, player_action, enemy_action, enemy):
@@ -365,13 +393,16 @@ class Fight():
             player_image = tk.PhotoImage(file=f"Pictures/Player_idle.png")
 
         self._canvas[0].config(image=player_image)
+        #Again the new image must be saved or it will become unavailable
         self._images[0] = player_image
 
+        #this i ssimply to animate the fight. The action image is replaced by the idle immage, making the fight look less stale
         player_image2 = self._images[1]
         self.root.after(500, lambda: self._canvas[0].config(image=player_image2))
            
 
     def Animate_mobs(self, enemy_action , enemy):
+        #same this as for the player but with mobs
         action = enemy_action
         try:
             mob_image = tk.PhotoImage(file=f"Pictures/{enemy}_{action}.png")
@@ -398,7 +429,6 @@ class Inventory():
     def _Topic_subscribe(self):
         pub.subscribe(self._Draw_call, "Inventory_call")
         pub.subscribe(self._Inventory_update, "Inventory_update")
-        #pub.subscribe(self._Update_rescourses, "Rescource_update")
 
     def _Draw_call(self, prev):
         self._prev = prev
@@ -446,13 +476,16 @@ class Inventory():
     def _On_item_clicked(self, button_index):
         item = self._inventory[button_index]
         if item != None:
+            #Sends item to the pllayer instance to use
             pub.sendMessage("Player_use_item", item = item)
             self._Inventory_update(button_index, "delete")
 
     def _On_menu_clicked(self):
+        #calls for the menu to be open
         pub.sendMessage("Menu")
 
     def _On_map_clicked(self):
+        #calls what window opened the inventory to be opened
         pub.sendMessage(f"{self._prev}_call")
         self.root.withdraw()
 
@@ -461,6 +494,7 @@ class Inventory():
             case "add":
                 replace_index = 0
                 if None not in self._inventory:
+                    #Prompting the user to replace an item if inventory is full.
                     item_pop_up = tk.Toplevel()
                     item_pop_up.title("No space")
                     text = tk.Label(item_pop_up, text=f"No more space in the Iventory for {item.Get_name()}. Choose a slot discard.")

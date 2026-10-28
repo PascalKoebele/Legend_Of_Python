@@ -19,6 +19,7 @@ class Attack(BaseActions):
         super().__init__(in_id=1, name="attack",)
 
     def Use_action(self, target):
+        # Apply this action's damage to its target.
         target.Take_damage(self._damage)
 
     def Raise_stat(self, amount):
@@ -26,6 +27,7 @@ class Attack(BaseActions):
 
 class Block(BaseActions):
     def __init__(self, block):
+        # Blocking is toggled on or off when the action is selected.
         self._blocking = False
         self._block = block
         super().__init__(in_id=2, name="block",)
@@ -47,6 +49,7 @@ class Item(BaseActions):
         super().__init__(in_id=3, name="item",)
 
     def Use_action(self, target):
+        # Using the item action opens the player's inventory.
         target.Open_inventory()
 
 class Heal(BaseActions):
@@ -55,4 +58,5 @@ class Heal(BaseActions):
         super().__init__(in_id=4, name="heal",)
 
     def Use_action(self, target):
+        # Apply this action's healing amount to its target.
         target.Take_heal(self._heal)

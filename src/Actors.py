@@ -6,6 +6,7 @@ class BaseActors(ABC):
     @abstractmethod
     def __init__(self, name, health, action_list):
         self._name = name
+        # Keep the starting health so actors with healing can compare against it.
         self._max_health = health
         self._current_health = health
         self._action_list = action_list
@@ -34,6 +35,7 @@ class Mage(BaseActors):
         super().__init__(name, health, action_list= [Actions.Attack(damage), Actions.Heal(heal)])
 
     def Take_heal(self, amount):
+        # Enemies with a healing action restore health through this method.
         if self._current_health < self._max_health:
             self._current_health += amount
 
@@ -61,6 +63,7 @@ class Player(BaseActors):
         self._current_health -= damage - self._action_list[1].Get_block() if self._action_list[1].Get_blocking else damage
     
     def _Use_item(self, item):
+        # Delegate item effects to the selected item's implementation.
         item.Use_item(self)
 
     def Open_inventory(self):
@@ -69,22 +72,25 @@ class Player(BaseActors):
     def Take_heal(self, amount):
         if self._current_health < self._max_health:
             self._current_health += amount
+            #Send updated wealth back to the caller
             pub.sendMessage("Rescource_update", health = self._current_health)
 
     def Raise_block(self, amount):
+        # Equipment upgrades increase the corresponding combat action's stat.
         self._action_list[1].Raise_stat(amount)
 
     def Raise_damage(self, amount):
         self._action_list[0].Raise_stat(amount)
 
     def Send_player(self):
+        #send the player instance back to the caller
         pub.sendMessage("Player_send", player= self)
        
     def Action_update(self):
-         pub.sendMessage("Fight_update", action_list = self._action_list)
-
-#Bosses
-#Stronger Versions of Base Enemies
+        #send the players available action back to the caller
+        pub.sendMessage("Fight_update", action_list = self._action_list)
+       
+# Bosses reuse the regular enemy behavior with stronger starting stats.
 class Orc(Goblin):
     def __init__(self):
         super().__init__(name="Orc", health=100, damage=20)
