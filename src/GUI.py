@@ -38,6 +38,12 @@ class Map():
                 return (not a and b) or (a and not b)
             RESULOTION_X = 1000
             RESULOTION_Y = int(RESULOTION_X/2)
+
+            for row in range(self._MAX_ROWS + 2):
+                self.root.grid_rowconfigure(row, weight=1)
+
+            for column in range(self._MAX_COLLUMNS):
+                self.root.grid_columnconfigure(column, weight=1)
             
             #Configuring the map window
             self.root.geometry(f"{RESULOTION_X}x{RESULOTION_Y}")
@@ -53,8 +59,6 @@ class Map():
             # this loop sets up the map by making buttons and assigning them on a grid
             for i in self._map:
                 action_with_arg = partial(self._On_event_clicked, i)
-                tk.Grid.rowconfigure(self.root, current_row,weight=2)
-                tk.Grid.columnconfigure(self.root, current_collumn,weight=2)
                 if current_collumn%self._MAX_COLLUMNS == 0:
                         current_row += 1
                         current_collumn = 0
@@ -89,7 +93,7 @@ class Map():
 
             #lastly the connections between the map nodes needs to be generated
             con = Connection()
-            con.Generate_connections(canvas, self._MAX_COLLUMNS, self._MAX_ROWS)
+            con.Generate_connections(canvas, self._map, self._MAX_COLLUMNS, self._MAX_ROWS)
 
             self.root.mainloop()
 
@@ -217,35 +221,86 @@ class Node():
         self._explored = True
     
 class Connection():
-    def Generate_connections(self, canvas, MAX_COLLUMN, MAX_ROW):
-        root = canvas.master
+    def __init__(self):
+        self.canvas = None
+        self.nodes = []
+        self.max_columns = 0
+        self.max_rows = 0
+        self.redraw_job = None
+
+    def Generate_connections(self, canvas, nodes, MAX_COLLUMN, MAX_ROW):
+        self.canvas = canvas
+        self.nodes = nodes
+        self.max_columns = MAX_COLLUMN
+        self.max_rows = MAX_ROW
+
+        # Bei Größenänderung des Canvas neu zeichnen
+        self.canvas.bind("<Configure>", self._Redraw_connections)
+
+        # Erste Zeichnung nach dem Aufbau der GUI
+        self.canvas.after(100, self._Draw_connections)
+
+    def _Redraw_connections(self, event):
+        # Bereits geplante Neuzeichnung abbrechen
+        if self.redraw_job is not None:
+            self.canvas.after_cancel(self.redraw_job)
+
+        # Nur eine Neuzeichnung einplanen
+        self.redraw_job = self.canvas.after(
+            100, self._Draw_connections
+        )
+
+    def _Draw_connections(self):
+        self.redraw_job = None
+
+        # Alle bisherigen Zeichnungen entfernen
+        self.canvas.delete("all")
+
         coord_list = []
-        coord_dic = {}
-        root.update()
-        for child in root.children.values():
-            x1 = child.winfo_rootx()-root.winfo_rootx()
-            y1 = child.winfo_rooty()-root.winfo_rooty()
-            x2 = x1+ child.winfo_width()/2
-            y2 = y1+ child.winfo_height()/2
-            coord_list.append([x2,y2])
-            coord_dic.update({child: [x2,y2]})
 
-        coord_list.pop(0)
-        for i in range(0,3):
-            coord_list.pop()
+        # Positionen der Buttons ermitteln
+        for node in self.nodes:
+            button = node.tk_id
 
-        #This Draws the route from Start to the first row, 
-        #between encounter rows,
-        #and from the last row to the boss.
-        for i in range(1,MAX_COLLUMN+1):
-                canvas.create_line(coord_list[0][0], coord_list[0][1], coord_list[i][0], coord_list[i][1])
-                
-        for i in range(1,len(coord_list) - MAX_ROW):
-            canvas.create_line(coord_list[i][0], coord_list[i][1], coord_list[i+MAX_COLLUMN][0], coord_list[i+MAX_COLLUMN][1])
+            x = (
+                button.winfo_rootx()
+                - self.canvas.winfo_rootx()
+                + button.winfo_width() / 2
+            )
 
-        for i in coord_list[len(coord_list)-(MAX_ROW):]:
-            canvas.create_line(i[0], i[1], coord_list[-1][0], coord_list[-1][1])
-           
+            y = (
+                button.winfo_rooty()
+                - self.canvas.winfo_rooty()
+                + button.winfo_height() / 2
+            )
+
+            coord_list.append([x, y])
+
+        # Startknoten mit erster Ebene verbinden
+        for i in range(1, self.max_columns + 1):
+            self.canvas.create_line(
+                coord_list[0][0], coord_list[0][1],
+                coord_list[i][0], coord_list[i][1]
+            )
+
+        # Verbindungen zwischen den Ebenen
+        for i in range(1, len(coord_list) - self.max_rows):
+            self.canvas.create_line(
+                coord_list[i][0], coord_list[i][1],
+                coord_list[i + self.max_columns][0],
+                coord_list[i + self.max_columns][1]
+            )
+
+        # Letzte Ebene mit Boss verbinden
+        for i in range(
+            len(coord_list) - self.max_rows,
+            len(coord_list) - 1
+        ):
+            self.canvas.create_line(
+                coord_list[i][0], coord_list[i][1],
+                coord_list[-1][0], coord_list[-1][1]
+            )
+
 class Fight():
     def __init__(self):
         self.root = None

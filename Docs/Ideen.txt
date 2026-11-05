@@ -1,4 +1,0 @@
--Legend of Python als ganzes spiel
-	-mach ein rougelike mit teilenden Pfaden
--Python als sprache
--tkinter für die Graphische oberflaäche?
